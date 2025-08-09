@@ -989,13 +989,14 @@ if __name__ == '__main__':
         
         if debug_mode:
             print("🔧 Modo desarrollo - http://localhost:5000")
-            app.run(debug=True, host='0.0.0.0', port=port)
         else:
             print(f"🌐 Modo producción - Puerto {port}")
-            app.run(debug=False, host='0.0.0.0', port=port)
+            
+        app.run(debug=debug_mode, host='0.0.0.0', port=port)
             
     except Exception as e:
         print(f"❌ Error al iniciar servidor: {e}")
         import traceback
         traceback.print_exc()
-        input("Presiona Enter para cerrar...")
+        if os.environ.get('FLASK_ENV') != 'production':
+            input("Presiona Enter para cerrar...")
