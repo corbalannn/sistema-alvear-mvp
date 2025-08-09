@@ -1,0 +1,11 @@
+{
+  "name": "sistema-alvear-deposito",
+  "description": "Sistema de gestión de depósito Alvear - MVP",
+  "build": {
+    "builder": "NIXPACKS"
+  },
+  "environment": {
+    "FLASK_ENV": "production",
+    "PYTHONPATH": "/app"
+  }
+}

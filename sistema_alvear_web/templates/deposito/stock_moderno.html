@@ -1,0 +1,686 @@
+{% extends "base_moderno.html" %}
+
+{% block title %}Stock Actual - Depósito Moderno{% endblock %}
+
+{% block extra_css %}
+<style>
+.stock-filters {
+    background: white;
+    border-radius: 15px;
+    padding: 1.5rem;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 1.5rem;
+}
+
+.stock-item {
+    border-radius: 12px;
+    transition: all 0.3s ease;
+    border: 1px solid #e2e8f0;
+}
+
+.stock-item:hover {
+    border-color: var(--primary-color);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+}
+
+.stock-header {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+    font-weight: 600;
+    border-radius: 12px 12px 0 0;
+}
+
+.stock-badge {
+    border-radius: 8px;
+    padding: 0.375rem 0.75rem;
+    font-weight: 500;
+    font-size: 0.875rem;
+}
+
+.stock-badge.cajas {
+    background: linear-gradient(135deg, #38a169, #48bb78);
+    color: white;
+}
+
+.stock-badge.palletizado {
+    background: linear-gradient(135deg, #3182ce, #4299e1);
+    color: white;
+}
+
+.umbral-critico {
+    border-left: 4px solid #e53e3e;
+    background-color: #fed7d7;
+}
+
+.umbral-bajo {
+    border-left: 4px solid #d69e2e;
+    background-color: #faf089;
+}
+
+.umbral-normal {
+    border-left: 4px solid #38a169;
+    background-color: #c6f6d5;
+}
+
+.export-buttons {
+    gap: 0.5rem;
+}
+
+.compact-view .stock-item {
+    padding: 0.75rem;
+}
+
+.compact-view .stock-item h6 {
+    font-size: 0.9rem;
+    margin-bottom: 0.25rem;
+}
+
+.resumen-card {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+    border: none;
+    border-radius: 15px;
+}
+
+.resumen-icon {
+    font-size: 2rem;
+    opacity: 0.8;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="h3 mb-0">
+                <i class="bi bi-boxes"></i> 
+                Stock Actual
+            </h1>
+            <div class="d-flex export-buttons">
+                <button class="btn btn-outline-primary" onclick="exportarExcel()">
+                    <i class="bi bi-file-earmark-excel"></i> Excel
+                </button>
+                <button class="btn btn-outline-success" onclick="exportarPDF()">
+                    <i class="bi bi-file-earmark-pdf"></i> PDF
+                </button>
+                <button class="btn btn-primary" onclick="mostrarResumen()">
+                    <i class="bi bi-graph-up"></i> Resumen
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtros y controles -->
+<div class="stock-filters">
+    <div class="row g-3">
+        <div class="col-lg-2 col-md-3 col-sm-6">
+            <label class="form-label">Tipo de Hilado</label>
+            <select class="form-select" id="filtro-tipo">
+                <option value="">Todos</option>
+                {% for tipo in tipos_hilado %}
+                <option value="{{ tipo }}">{{ tipo }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3 col-sm-6">
+            <label class="form-label">Color</label>
+            <select class="form-select" id="filtro-color">
+                <option value="">Todos</option>
+                {% for color in colores %}
+                <option value="{{ color }}">{{ color }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3 col-sm-6">
+            <label class="form-label">Formato</label>
+            <select class="form-select" id="filtro-formato">
+                <option value="">Todos</option>
+                <option value="cajas">Cajas</option>
+                <option value="Palletizado">Palletizado</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3 col-sm-6">
+            <label class="form-label">Ubicación</label>
+            <select class="form-select" id="filtro-ubicacion">
+                <option value="">Todas</option>
+                {% for ubicacion in ubicaciones %}
+                <option value="{{ ubicacion }}">{{ ubicacion }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3 col-sm-6">
+            <label class="form-label">Estado Stock</label>
+            <select class="form-select" id="filtro-umbral">
+                <option value="">Todos</option>
+                <option value="critico">Crítico</option>
+                <option value="bajo">Bajo</option>
+                <option value="normal">Normal</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3 col-sm-6">
+            <label class="form-label">Buscar</label>
+            <input type="text" class="form-control" id="buscar-texto" placeholder="Buscar...">
+        </div>
+    </div>
+    <div class="row mt-3">
+        <div class="col-auto">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="vista-compacta">
+                <label class="form-check-label" for="vista-compacta">
+                    Vista compacta
+                </label>
+            </div>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-outline-secondary btn-sm" onclick="limpiarFiltros()">
+                <i class="bi bi-arrow-clockwise"></i> Limpiar filtros
+            </button>
+        </div>
+        <div class="col text-end">
+            <span class="text-muted">
+                Mostrando <span id="items-mostrados">0</span> de <span id="items-totales">0</span> items
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Contenedor de stock -->
+<div id="stock-container" class="row g-3">
+    <!-- Los items se cargarán dinámicamente -->
+</div>
+
+<!-- Loading indicator -->
+<div id="loading-indicator" class="text-center py-5">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Cargando...</span>
+    </div>
+</div>
+
+<!-- Modal de resumen -->
+<div class="modal fade" id="resumenModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-graph-up"></i> Resumen de Stock
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="resumen-content">
+                    <!-- Contenido del resumen -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+// Variables globales
+let stockCompleto = [];
+let stockFiltrado = [];
+let umbrales = {};
+
+// Inicializar página
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('🟢 DOM Content Loaded - inicializando página');
+    
+    try {
+        cargarUmbrales();
+        console.log('✅ cargarUmbrales() ejecutado');
+    } catch (error) {
+        console.error('❌ Error en cargarUmbrales():', error);
+    }
+    
+    try {
+        cargarStock();
+        console.log('✅ cargarStock() ejecutado');
+    } catch (error) {
+        console.error('❌ Error en cargarStock():', error);
+    }
+    
+    // Event listeners para filtros con protección de errores
+    const filtros = ['filtro-tipo', 'filtro-color', 'filtro-formato', 'filtro-ubicacion', 'filtro-umbral', 'buscar-texto'];
+    filtros.forEach(id => {
+        try {
+            const elemento = document.getElementById(id);
+            if (elemento) {
+                elemento.addEventListener('change', aplicarFiltros);
+                elemento.addEventListener('input', aplicarFiltros);
+                console.log(`✅ Event listeners agregados a ${id}`);
+            } else {
+                console.error(`❌ Elemento no encontrado: ${id}`);
+            }
+        } catch (error) {
+            console.error(`❌ Error agregando listeners a ${id}:`, error);
+        }
+    });
+    
+    document.getElementById('vista-compacta').addEventListener('change', toggleVistaCompacta);
+});
+
+async function cargarUmbrales() {
+    try {
+        const response = await fetch('/api/umbrales');
+        umbrales = await response.json();
+    } catch (error) {
+        console.error('Error al cargar umbrales:', error);
+    }
+}
+
+async function cargarStock() {
+    try {
+        console.log('🔵 Iniciando carga de stock...');
+        document.getElementById('loading-indicator').style.display = 'block';
+        document.getElementById('stock-container').style.display = 'none';
+        
+        console.log('🔵 Haciendo fetch a /api/deposito/productos');
+        const response = await fetch('/api/deposito/productos');
+        console.log('🔵 Response status:', response.status);
+        
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const stockData = await response.json();
+        console.log('🔵 Stock data received:', stockData);
+        console.log('🔵 Cantidad de items:', Object.keys(stockData).length);
+        
+        // Convertir objeto a array con código incluido
+        stockCompleto = Object.entries(stockData).map(([codigo, item]) => ({
+            ...item,
+            codigo: codigo
+        }));
+        
+        console.log('🔵 Stock convertido a array:', stockCompleto);
+        console.log('🔵 Longitud del array:', stockCompleto.length);
+        
+        aplicarFiltros();
+    } catch (error) {
+        console.error('❌ Error al cargar stock:', error);
+        mostrarError('Error al cargar el stock: ' + error.message);
+    } finally {
+        document.getElementById('loading-indicator').style.display = 'none';
+        document.getElementById('stock-container').style.display = 'flex';
+    }
+}
+
+function aplicarFiltros() {
+    console.log('🟡 aplicarFiltros iniciado');
+    console.log('🟡 stockCompleto:', stockCompleto);
+    
+    const filtros = {
+        tipo: document.getElementById('filtro-tipo').value,
+        color: document.getElementById('filtro-color').value,
+        formato: document.getElementById('filtro-formato').value,
+        ubicacion: document.getElementById('filtro-ubicacion').value,
+        umbral: document.getElementById('filtro-umbral').value,
+        texto: document.getElementById('buscar-texto').value.toLowerCase()
+    };
+    
+    console.log('🟡 filtros aplicados:', filtros);
+    
+    stockFiltrado = stockCompleto.filter(item => {
+        // Filtro por tipo
+        if (filtros.tipo && item.tipo !== filtros.tipo) return false;
+        
+        // Filtro por color
+        if (filtros.color && item.color !== filtros.color) return false;
+        
+        // Filtro por formato
+        if (filtros.formato && item.formato !== filtros.formato) return false;
+        
+        // Filtro por ubicación
+        if (filtros.ubicacion && item.ubicacion !== filtros.ubicacion) return false;
+        
+        // Filtro por umbral
+        if (filtros.umbral) {
+            const estado = obtenerEstadoUmbral(item);
+            if (estado !== filtros.umbral) return false;
+        }
+        
+        // Filtro por texto
+        if (filtros.texto) {
+            const textoItem = `${item.tipo} ${item.titulo} ${item.caracteristica} ${item.color}`.toLowerCase();
+            if (!textoItem.includes(filtros.texto)) return false;
+        }
+        
+        return true;
+    });
+    
+    console.log('🟡 stockFiltrado después del filtro:', stockFiltrado);
+    console.log('🟡 cantidad filtrada:', stockFiltrado.length);
+    
+    renderizarStock();
+    actualizarContadores();
+}
+
+function renderizarStock() {
+    console.log('🟢 renderizarStock iniciado');
+    console.log('🟢 stockFiltrado:', stockFiltrado);
+    console.log('🟢 stockFiltrado.length:', stockFiltrado ? stockFiltrado.length : 'undefined');
+    
+    const container = document.getElementById('stock-container');
+    console.log('🟢 container encontrado:', !!container);
+    
+    if (stockFiltrado.length === 0) {
+        console.log('🟢 No hay items, mostrando mensaje vacío');
+        container.innerHTML = `
+            <div class="col-12">
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox display-1 text-muted"></i>
+                    <h4 class="text-muted mt-3">No hay items que coincidan con los filtros</h4>
+                    <button class="btn btn-outline-primary mt-2" onclick="limpiarFiltros()">
+                        Limpiar filtros
+                    </button>
+                </div>
+            </div>
+        `;
+        return;
+    }
+    
+    console.log('🟢 Creando cards para', stockFiltrado.length, 'items');
+    const cardsHTML = stockFiltrado.map((item, index) => {
+        console.log('🟢 Creando card para item:', item);
+        return crearCardStock(item, index);
+    }).join('');
+    
+    console.log('🟢 HTML generado, longitud:', cardsHTML.length);
+    container.innerHTML = cardsHTML;
+    console.log('🟢 HTML insertado en container');
+}
+
+function crearCardStock(item, index) {
+    const estadoUmbral = obtenerEstadoUmbral(item);
+    const claseUmbral = `umbral-${estadoUmbral}`;
+    
+    // Calcular kg totales según el formato
+    let cantidadKg = 0;
+    if (item.formato === 'cajas') {
+        cantidadKg = item.cantidad * (item.kilos_por_caja || 0);
+    } else if (item.formato === 'Palletizado') {
+        cantidadKg = item.cantidad * (item.kilos_por_pallet || 0);
+    }
+    
+    const formatoBadge = item.formato === 'cajas' ? 
+        `<span class="stock-badge cajas">${item.cantidad} cajas</span>` :
+        `<span class="stock-badge palletizado">${item.cantidad} pallets</span>`;
+    
+    return `
+        <div class="col-lg-6 col-xl-4">
+            <div class="card stock-item ${claseUmbral}">
+                <div class="card-header stock-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">${item.tipo}</h6>
+                        ${formatoBadge}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-8">
+                            <p class="mb-1"><strong>Título:</strong> ${item.titulo}</p>
+                            <p class="mb-1"><strong>Característica:</strong> ${item.caracteristica}</p>
+                            <p class="mb-1"><strong>Color:</strong> ${item.color}</p>
+                            <p class="mb-1"><strong>Lote:</strong> ${item.lote}</p>
+                            <p class="mb-1"><strong>Ubicación:</strong> ${item.ubicacion}</p>
+                        </div>
+                        <div class="col-4 text-end">
+                            <div class="h4 mb-1 text-primary">${cantidadKg.toFixed(1)}</div>
+                            <small class="text-muted">kg totales</small>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-2">
+                    
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge bg-${estadoUmbral === 'critico' ? 'danger' : estadoUmbral === 'bajo' ? 'warning' : 'success'}">
+                                ${estadoUmbral.toUpperCase()}
+                            </span>
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" onclick="verDetalle(${index})" title="Ver detalle">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                            <button class="btn btn-outline-warning" onclick="editarItem(${index})" title="Editar">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+                            </button>
+                            <button class="btn btn-outline-danger" onclick="eliminarItem(${index})" title="Eliminar">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function obtenerEstadoUmbral(item) {
+    // Por ahora devolver 'normal' ya que no tenemos umbrales configurados
+    // TODO: Implementar sistema de umbrales
+    return 'normal';
+}
+
+function toggleVistaCompacta() {
+    const container = document.getElementById('stock-container');
+    const isCompact = document.getElementById('vista-compacta').checked;
+    
+    if (isCompact) {
+        container.classList.add('compact-view');
+    } else {
+        container.classList.remove('compact-view');
+    }
+}
+
+function limpiarFiltros() {
+    ['filtro-tipo', 'filtro-color', 'filtro-formato', 'filtro-ubicacion', 'filtro-umbral'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+    document.getElementById('buscar-texto').value = '';
+    aplicarFiltros();
+}
+
+function actualizarContadores() {
+    document.getElementById('items-mostrados').textContent = stockFiltrado.length;
+    document.getElementById('items-totales').textContent = stockCompleto.length;
+}
+
+function verDetalle(index) {
+    const item = stockFiltrado[index];
+    alert(`Detalle completo:\n\n${JSON.stringify(item, null, 2)}`);
+}
+
+function editarItem(index) {
+    const item = stockFiltrado[index];
+    // Aquí iría la lógica para editar el item
+    alert('Función de edición en desarrollo');
+}
+
+function eliminarItem(index) {
+    const item = stockFiltrado[index];
+    if (confirm(`¿Está seguro de eliminar este item?\n\n${item.tipo} - ${item.titulo} - ${item.color}`)) {
+        // Aquí iría la lógica para eliminar
+        alert('Función de eliminación en desarrollo');
+    }
+}
+
+function mostrarResumen() {
+    const resumen = calcularResumen();
+    document.getElementById('resumen-content').innerHTML = generarHTMLResumen(resumen);
+    new bootstrap.Modal(document.getElementById('resumenModal')).show();
+}
+
+function calcularResumen() {
+    const resumen = {
+        totalItems: stockCompleto.length,
+        totalKg: stockCompleto.reduce((sum, item) => sum + item.cantidad_kg, 0),
+        porTipo: {},
+        porUbicacion: {},
+        porUmbral: { critico: 0, bajo: 0, normal: 0 },
+        valorTotal: 0
+    };
+    
+    stockCompleto.forEach(item => {
+        // Por tipo
+        if (!resumen.porTipo[item.tipo_hilado]) {
+            resumen.porTipo[item.tipo_hilado] = { items: 0, kg: 0 };
+        }
+        resumen.porTipo[item.tipo_hilado].items++;
+        resumen.porTipo[item.tipo_hilado].kg += item.cantidad_kg;
+        
+        // Por ubicación
+        if (!resumen.porUbicacion[item.ubicacion]) {
+            resumen.porUbicacion[item.ubicacion] = { items: 0, kg: 0 };
+        }
+        resumen.porUbicacion[item.ubicacion].items++;
+        resumen.porUbicacion[item.ubicacion].kg += item.cantidad_kg;
+        
+        // Por umbral
+        const estado = obtenerEstadoUmbral(item);
+        resumen.porUmbral[estado]++;
+    });
+    
+    return resumen;
+}
+
+function generarHTMLResumen(resumen) {
+    return `
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card resumen-card text-center">
+                    <div class="card-body">
+                        <i class="bi bi-boxes resumen-icon"></i>
+                        <h3>${resumen.totalItems}</h3>
+                        <p class="mb-0">Items totales</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card resumen-card text-center">
+                    <div class="card-body">
+                        <i class="bi bi-speedometer2 resumen-icon"></i>
+                        <h3>${resumen.totalKg.toFixed(0)}</h3>
+                        <p class="mb-0">Kg totales</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card resumen-card text-center">
+                    <div class="card-body">
+                        <i class="bi bi-exclamation-triangle resumen-icon"></i>
+                        <h3>${resumen.porUmbral.critico + resumen.porUmbral.bajo}</h3>
+                        <p class="mb-0">Alertas</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-md-6">
+                <h6>Por Tipo de Hilado</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Tipo</th>
+                                <th>Items</th>
+                                <th>Kg</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${Object.entries(resumen.porTipo).map(([tipo, data]) => `
+                                <tr>
+                                    <td>${tipo}</td>
+                                    <td>${data.items}</td>
+                                    <td>${data.kg.toFixed(1)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <h6>Por Ubicación</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Ubicación</th>
+                                <th>Items</th>
+                                <th>Kg</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${Object.entries(resumen.porUbicacion).map(([ubicacion, data]) => `
+                                <tr>
+                                    <td>${ubicacion}</td>
+                                    <td>${data.items}</td>
+                                    <td>${data.kg.toFixed(1)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function exportarExcel() {
+    const ws = XLSX.utils.json_to_sheet(stockFiltrado);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Stock");
+    XLSX.writeFile(wb, `stock_${moment().format('YYYY-MM-DD')}.xlsx`);
+}
+
+function exportarPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    doc.text('Reporte de Stock', 20, 20);
+    doc.text(`Fecha: ${moment().format('DD/MM/YYYY')}`, 20, 30);
+    
+    let y = 50;
+    stockFiltrado.forEach((item, index) => {
+        if (y > 250) {
+            doc.addPage();
+            y = 20;
+        }
+        
+        doc.text(`${index + 1}. ${item.tipo_hilado} - ${item.titulo}`, 20, y);
+        doc.text(`   Color: ${item.color}, Kg: ${item.cantidad_kg}`, 20, y + 7);
+        y += 20;
+    });
+    
+    doc.save(`stock_${moment().format('YYYY-MM-DD')}.pdf`);
+}
+
+function mostrarError(mensaje) {
+    const container = document.getElementById('stock-container');
+    container.innerHTML = `
+        <div class="col-12">
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle"></i> ${mensaje}
+            </div>
+        </div>
+    `;
+}
+</script>
+{% endblock %}

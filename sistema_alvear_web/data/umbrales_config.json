@@ -1,0 +1,37 @@
+{
+  "Algodón": {
+    "cajas": 20,
+    "Palletizado": 3,
+    "conos": 50
+  },
+  "Snow": {
+    "cajas": 15,
+    "Palletizado": 2,
+    "conos": 40
+  },
+  "Spun": {
+    "cajas": 15,
+    "Palletizado": 2,
+    "conos": 40
+  },
+  "Poal": {
+    "cajas": 25,
+    "Palletizado": 4,
+    "conos": 60
+  },
+  "Melange": {
+    "cajas": 12,
+    "Palletizado": 2,
+    "conos": 30
+  },
+  "Poliéster": {
+    "cajas": 10,
+    "Palletizado": 1,
+    "conos": 25
+  },
+  "Elastano": {
+    "cajas": 8,
+    "Palletizado": 1,
+    "conos": 20
+  }
+}
